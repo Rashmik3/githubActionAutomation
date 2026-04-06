@@ -12,8 +12,8 @@ on:
 
 env:
   JAVA_VERSION: '17'
-  DOCKER_IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/devops-cicd-demo
-  DOCKER_IMAGE_TAG: ${{ github.sha }}
+  # Use a hardcoded name or a variable for the image name. Secrets are not allowed here.
+  DOCKER_IMAGE: kumarirashmi/devops-cicd-demo
 
 # ─────────────────────────────────────────────────────────
 # JOB 1: Run Tests
@@ -171,7 +171,7 @@ jobs:
     if: github.ref == 'refs/heads/develop'
     environment:
       name: staging
-      url: http://${{ secrets.STAGING_HOST }}:8080/api/health
+      url: http://${{ vars.STAGING_HOST }}:8080/api/health
 
     steps:
       - name: Checkout source code
@@ -218,7 +218,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     environment:
       name: production
-      url: http://${{ secrets.PROD_HOST }}:8080/api/health
+      url: http://${{ vars.PROD_HOST }}:8080/api/health
 
     steps:
       - name: Checkout source code
