@@ -10,9 +10,14 @@ on:
       - main
   workflow_dispatch:       # Allow manual trigger
 
+# Add permissions block at the top level
+permissions:
+  contents: write
+  checks: write
+  pull-requests: write
+
 env:
   JAVA_VERSION: '17'
-  # Use a hardcoded name or a variable for the image name. Secrets are not allowed here.
   DOCKER_IMAGE: kumarirashmi/devops-cicd-demo
 
 # ─────────────────────────────────────────────────────────
@@ -82,7 +87,6 @@ jobs:
 
       - name: Run OWASP Dependency Check
         run: mvn dependency-check:check -B || true
-        # '|| true' ensures pipeline continues — review report manually
 
       - name: Upload dependency check report
         uses: actions/upload-artifact@v4
@@ -184,29 +188,17 @@ jobs:
           username: ${{ secrets.STAGING_USER }}
           key: ${{ secrets.STAGING_SSH_KEY }}
           script: |
-            echo "=== Pulling latest image ==="
             docker pull ${{ env.DOCKER_IMAGE }}:develop
-
-            echo "=== Stopping existing container ==="
             docker stop devops-demo-staging || true
             docker rm devops-demo-staging || true
-
-            echo "=== Starting new container ==="
             docker run -d \
               --name devops-demo-staging \
               --restart unless-stopped \
               -p 8080:8080 \
               -e ENVIRONMENT=staging \
               ${{ env.DOCKER_IMAGE }}:develop
-
-            echo "=== Waiting for health check ==="
             sleep 15
             curl -f http://localhost:8080/api/health && echo "Health check passed!" || exit 1
-
-      - name: Notify deployment status
-        if: always()
-        run: |
-          echo "Staging deployment ${{ job.status }} for commit ${{ github.sha }}"
 
   # ─────────────────────────────────────────────────────────
   # JOB 5: Deploy to Production
@@ -231,26 +223,17 @@ jobs:
           username: ${{ secrets.PROD_USER }}
           key: ${{ secrets.PROD_SSH_KEY }}
           script: |
-            echo "=== Blue-Green Deploy: Pulling new image ==="
             docker pull ${{ env.DOCKER_IMAGE }}:latest
-
-            echo "=== Stopping old container ==="
             docker stop devops-demo-prod || true
             docker rm devops-demo-prod || true
-
-            echo "=== Starting new container ==="
             docker run -d \
               --name devops-demo-prod \
               --restart unless-stopped \
               -p 8080:8080 \
               -e ENVIRONMENT=production \
               ${{ env.DOCKER_IMAGE }}:latest
-
-            echo "=== Health check ==="
             sleep 20
             curl -f http://localhost:8080/api/health && echo "Production is healthy!" || exit 1
-
-            echo "=== Cleaning up old images ==="
             docker image prune -f
 
       - name: Create GitHub Release
@@ -264,7 +247,6 @@ jobs:
           body: |
             ## Changes in this Release
             - Commit: ${{ github.sha }}
-            - Docker Image: `${{ env.DOCKER_IMAGE }}:latest`
             - Deployed by: ${{ github.actor }}
           draft: false
           prerelease: false
